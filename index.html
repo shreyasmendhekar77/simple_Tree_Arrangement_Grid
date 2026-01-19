@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mango Tree Farm Visualization</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --grid-bg: #1e1e1e;
+            --tree-healthy: #4caf50;
+            --tree-healthy-hover: #66bb6a;
+            --tree-affected: #ff0000;
+            /* Pure Red */
+            --tree-affected-hover: #d32f2f;
+            /* Darker Red for Hover */
+            --tree-no-tree: #000000;
+            /* Black */
+            --tree-no-tree-hover: #333333;
+            --text-color: #e0e0e0;
+            --border-color: #333;
+            --label-color: #888;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        header {
+            width: 100%;
+            max-width: 1600px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            font-size: 0.9rem;
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 2px;
+            border: 1px solid #555;
+            /* Subtle border for visibility */
+        }
+
+        .indicator.healthy {
+            background-color: var(--tree-healthy);
+        }
+
+        .indicator.affected {
+            background-color: var(--tree-affected);
+        }
+
+        .indicator.no-tree {
+            background-color: var(--tree-no-tree);
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        button,
+        select {
+            background-color: #333;
+            color: white;
+            border: 1px solid var(--border-color);
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-size: 0.85rem;
+            font-family: inherit;
+        }
+
+        button:hover,
+        select:hover {
+            background-color: #444;
+        }
+
+        button.primary {
+            background-color: #1976d2;
+            border-color: #1565c0;
+        }
+
+        button.primary:hover {
+            background-color: #1e88e5;
+        }
+
+        button.reset {
+            background-color: #d32f2f;
+            border-color: #b71c1c;
+        }
+
+        button.reset:hover {
+            background-color: #e53935;
+        }
+
+        /* Grid Container */
+        .farm-container {
+            flex: 1;
+            width: 100%;
+            max-width: 100%;
+            background-color: var(--grid-bg);
+            border-radius: 8px;
+            padding: 20px;
+            overflow: auto;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            display: grid;
+            place-items: center start;
+        }
+
+        .farm-grid {
+            display: grid;
+            grid-template-columns: 24px repeat(55, 1fr);
+            grid-template-rows: 24px repeat(24, 1fr);
+            gap: 4px;
+            min-width: 1400px;
+            padding-right: 20px;
+            padding-bottom: 20px;
+        }
+
+        /* Labels */
+        .label {
+            font-size: 10px;
+            color: var(--label-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+        }
+
+        .label.col-header {
+            align-items: flex-end;
+            padding-bottom: 2px;
+        }
+
+        .label.row-header {
+            justify-content: flex-end;
+            padding-right: 4px;
+        }
+
+        /* Trees */
+        .tree {
+            width: 20px;
+            height: 20px;
+            background-color: var(--tree-healthy);
+            border-radius: 4px;
+            cursor: pointer;
+            position: relative;
+
+            /* Animations */
+            opacity: 0;
+            animation: fadeIn 0.4s forwards;
+            transition: background-color 0.2s, transform 0.1s, box-shadow 0.2s;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.5);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .tree:hover {
+            transform: scale(1.3);
+            background-color: var(--tree-healthy-hover);
+            z-index: 10;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
+        }
+
+        /* Affected State (Red) */
+        .tree.affected {
+            background-color: var(--tree-affected);
+            box-shadow: none;
+            /* animation: pop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); */
+        }
+
+        .tree.affected:hover {
+            background-color: var(--tree-affected-hover) !important;
+            box-shadow: 0 0 15px rgba(255, 0, 0, 0.6);
+        }
+
+        /* No Tree State (Black) */
+        .tree.no-tree {
+            background-color: var(--tree-no-tree) !important;
+            box-shadow: none;
+            opacity: 0.8;
+        }
+
+        .tree.no-tree:hover {
+            background-color: var(--tree-no-tree-hover) !important;
+            box-shadow: 0 0 5px rgba(255, 255, 255, 0.2);
+        }
+
+        @keyframes pop {
+            0% {
+                transform: scale(1);
+            }
+
+            50% {
+                transform: scale(1.4);
+            }
+
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        /* Tooltip behavior */
+        .tree::after {
+            content: attr(data-coord) " - " attr(data-status);
+            position: absolute;
+            bottom: 125%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+            z-index: 20;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+            font-weight: 500;
+        }
+
+        .tree:hover::after {
+            opacity: 1;
+        }
+
+        /* Notification Toast */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background-color: var(--tree-healthy);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 4px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+            transform: translateY(100px);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 1000;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div>
+            <h1>Mango Tree Farm (55x24)</h1>
+            <div class="stats">
+                <div class="stat-item">
+                    <div class="indicator healthy"></div>
+                    <span>Healthy: <strong id="count-healthy">1320</strong></span>
+                </div>
+                <div class="stat-item">
+                    <div class="indicator affected"></div>
+                    <span>Affected: <strong id="count-affected">0</strong></span>
+                </div>
+                <div class="stat-item">
+                    <div class="indicator no-tree"></div>
+                    <span>No Tree: <strong id="count-no-tree">0</strong></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <select id="history-select" onchange="loadFromHistory(this.value)">
+                <option value="" disabled selected>Select History...</option>
+                <!-- Filled dynamically -->
+            </select>
+            <button class="primary" onclick="saveToday()">Save Report (Today)</button>
+            <button class="reset" onclick="resetFarm()">Reset All</button>
+        </div>
+    </header>
+
+    <div class="farm-container">
+        <div class="farm-grid" id="farm-grid">
+            <!-- Labels and Trees generated by JS -->
+        </div>
+    </div>
+
+    <!-- Simple Toast for UI feedback -->
+    <div id="toast" class="toast">Data Saved!</div>
+
+    <script>
+        const COLS = 55;
+        const ROWS = 24;
+        const TOTAL_TREES = COLS * ROWS;
+        const KEY_PREFIX = 'mango_farm_';
+
+        const gridElement = document.getElementById('farm-grid');
+        const countHealthyEl = document.getElementById('count-healthy');
+        const countAffectedEl = document.getElementById('count-affected');
+        const countNoTreeEl = document.getElementById('count-no-tree');
+        const historySelect = document.getElementById('history-select');
+        const toast = document.getElementById('toast');
+
+        // State Dictionary: { "r,c": "affected" | "no-tree" }
+        // Missing key implies "healthy"
+        let treeStates = {};
+
+        // 1. Initialize Grid
+        function initGrid() {
+            gridElement.innerHTML = '';
+            const fragment = document.createDocumentFragment();
+
+            // Corner
+            const corner = document.createElement('div');
+            corner.className = 'corner';
+            fragment.appendChild(corner);
+
+            // Column Headers
+            for (let c = 1; c <= COLS; c++) {
+                const label = document.createElement('div');
+                label.className = 'label col-header';
+                label.textContent = c;
+                fragment.appendChild(label);
+            }
+
+            // Rows
+            for (let r = 0; r < ROWS; r++) {
+                // Row Header
+                const rowLabel = document.createElement('div');
+                rowLabel.className = 'label row-header';
+                rowLabel.textContent = r + 1;
+                fragment.appendChild(rowLabel);
+
+                // Trees
+                for (let c = 0; c < COLS; c++) {
+                    const tree = document.createElement('div');
+                    tree.className = 'tree';
+                    tree.id = `tree-${r}-${c}`;
+                    tree.dataset.row = r;
+                    tree.dataset.col = c;
+
+                    const rowName = r + 1;
+                    const colName = c + 1;
+                    tree.dataset.coord = `R${rowName}:C${colName}`;
+                    tree.dataset.status = 'Healthy'; // Default
+
+                    // Staggered animation
+                    const delay = (r * 0.02) + (c * 0.005);
+                    tree.style.animationDelay = `${delay}s`;
+
+                    tree.addEventListener('click', () => toggleTreeStatus(r, c));
+
+                    fragment.appendChild(tree);
+                }
+            }
+            gridElement.appendChild(fragment);
+            updateStats();
+            updateHistoryDropdown();
+
+            // Auto-load today's data if exists
+            const todayKey = getTodayKey();
+            if (localStorage.getItem(todayKey)) {
+                loadFromHistory(todayKey);
+            }
+        }
+
+        // 2. Logic
+        function toggleTreeStatus(r, c) {
+            const key = `${r},${c}`;
+            const currentState = treeStates[key];
+
+            // Cycle: Healthy (undefined) -> Affected -> No Tree -> Healthy
+            if (!currentState) {
+                treeStates[key] = 'affected';
+            } else if (currentState === 'affected') {
+                treeStates[key] = 'no-tree';
+            } else {
+                delete treeStates[key];
+            }
+
+            // Re-render single tree and stats
+            renderSingleTree(r, c);
+            updateStats();
+        }
+
+        function renderSingleTree(r, c) {
+            const key = `${r},${c}`;
+            const tree = document.getElementById(`tree-${r}-${c}`);
+            const state = treeStates[key];
+
+            tree.classList.remove('affected', 'no-tree');
+
+            if (state === 'affected') {
+                tree.classList.add('affected');
+                tree.dataset.status = 'Affected';
+            } else if (state === 'no-tree') {
+                tree.classList.add('no-tree');
+                tree.dataset.status = 'No Tree';
+            } else {
+                tree.dataset.status = 'Healthy';
+            }
+        }
+
+        function updateStats() {
+            let affectedCount = 0;
+            let noTreeCount = 0;
+
+            Object.values(treeStates).forEach(state => {
+                if (state === 'affected') affectedCount++;
+                if (state === 'no-tree') noTreeCount++;
+            });
+
+            const healthyCount = TOTAL_TREES - affectedCount - noTreeCount;
+
+            countHealthyEl.textContent = healthyCount;
+            countAffectedEl.textContent = affectedCount;
+            if (countNoTreeEl) countNoTreeEl.textContent = noTreeCount;
+        }
+
+        function resetFarm() {
+            if (confirm('Are you sure you want to reset all trees to healthy? (This applies to the current view only)')) {
+                treeStates = {};
+                renderState();
+            }
+        }
+
+        function renderState() {
+            // Clear visual classes for all trees
+            const allTrees = document.querySelectorAll('.tree');
+            allTrees.forEach(t => {
+                t.classList.remove('affected', 'no-tree');
+                t.dataset.status = 'Healthy';
+            });
+
+            // Apply new state
+            Object.keys(treeStates).forEach(key => {
+                const [r, c] = key.split(',');
+                // Render just this one
+                renderSingleTree(r, c);
+            });
+            updateStats();
+        }
+
+        // 3. Persistence
+        function getTodayKey() {
+            const today = new Date().toISOString().split('T')[0];
+            return KEY_PREFIX + today;
+        }
+
+        function saveToday() {
+            const key = getTodayKey();
+            localStorage.setItem(key, JSON.stringify(treeStates));
+            showToast(`Report saved for ${new Date().toLocaleDateString()}`);
+            updateHistoryDropdown();
+            historySelect.value = key;
+        }
+
+        function loadFromHistory(key) {
+            if (!key) return;
+
+            const data = localStorage.getItem(key);
+            if (data) {
+                try {
+                    const parsed = JSON.parse(data);
+
+                    // Migration Logic for old data format { "r,c": true }
+                    // If values are boolean true, convert to 'affected'
+                    const migrated = {};
+                    for (const [k, v] of Object.entries(parsed)) {
+                        if (v === true) {
+                            migrated[k] = 'affected';
+                        } else {
+                            migrated[k] = v;
+                        }
+                    }
+
+                    treeStates = migrated;
+                    renderState();
+                    showToast(`Loaded report for ${key.replace(KEY_PREFIX, '')}`);
+                } catch (e) {
+                    console.error("Error loading data", e);
+                }
+            }
+        }
+
+        function updateHistoryDropdown() {
+            historySelect.innerHTML = '<option value="" disabled selected>Select History...</option>';
+            const keys = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key.startsWith(KEY_PREFIX)) {
+                    keys.push(key);
+                }
+            }
+            keys.sort().reverse();
+            keys.forEach(key => {
+                const dateStr = key.replace(KEY_PREFIX, '');
+                const option = document.createElement('option');
+                option.value = key;
+                option.textContent = dateStr + (key === getTodayKey() ? ' (Today)' : '');
+                historySelect.appendChild(option);
+            });
+        }
+
+        function showToast(msg) {
+            toast.textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // Run
+        initGrid();
+
+    </script>
+
+</body>
+
+</html>
